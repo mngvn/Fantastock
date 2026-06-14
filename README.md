@@ -42,6 +42,24 @@ npm run build      # type-check and build for production
 npm run preview    # preview the production build
 ```
 
+## Deploying to GitHub Pages
+
+A GitHub Actions workflow (`.github/workflows/deploy.yml`) builds the app and
+publishes it to GitHub Pages. To enable it:
+
+1. In the repo, go to **Settings → Pages** and set **Source** to
+   **GitHub Actions**.
+2. Push to the `main` branch (or run the **Deploy to GitHub Pages** workflow
+   manually from the **Actions** tab via *Run workflow*).
+3. The site goes live at `https://<your-user>.github.io/<repo>/`.
+
+The app uses a relative asset base and `HashRouter`, so it works under the
+Pages project subpath with no extra configuration and deep links never 404.
+
+**Optional — live data on the deployed site:** add a repository secret named
+`VITE_FINNHUB_API_KEY` (**Settings → Secrets and variables → Actions**) with
+your Finnhub key. Without it, the deployed site runs on the simulated market.
+
 ## Persistence
 
 Games are saved to your browser's `localStorage`, so a classic portfolio or an
