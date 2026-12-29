@@ -261,6 +261,8 @@ export async function listLeagues(userId: string) {
         season: state.season,
         round: state.week?.round ?? null,
         market: state.settings.market,
+        weeks: state.settings.weeks,
+        playoffTeams: state.settings.playoffTeams,
         teams: state.teams.length,
         team: state.teams.find((t) => t.id === userId)!,
         place: state.schedule.some((m) => m.result) ? place + 1 : null,

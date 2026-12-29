@@ -75,6 +75,8 @@ export interface Outcome {
 
 const FEED_LIMIT = 300;
 const BOT_THINKS_MS = 1_500;
+/** Once nobody is choosing for themselves, there is no suspense to keep. */
+const RUSH_MS = 150;
 const TRADE_LIFE_MS = 3 * 86_400_000;
 /** Free data can arrive a quarter of an hour late, so wait before calling a week final. */
 export const SETTLE_DELAY_MS = 20 * 60_000;
@@ -200,8 +202,10 @@ function startClock(r: Run, from: number): void {
   const { s } = r;
   const team = onTheClock(s);
   if (!team) return;
-  const automatic = teamOf(s, team).bot || s.autopilot.includes(team);
-  s.draft!.deadline = from + (automatic ? BOT_THINKS_MS : s.settings.pickSeconds * 1000);
+  const plays = (id: string) => !teamOf(s, id).bot && !s.autopilot.includes(id);
+  const automatic = !plays(team);
+  const pause = s.draft!.order.some(plays) ? BOT_THINKS_MS : RUSH_MS;
+  s.draft!.deadline = from + (automatic ? pause : s.settings.pickSeconds * 1000);
   if (!automatic) r.tell([team], 'draft', `You are on the clock in ${s.settings.name}.`);
 }
 

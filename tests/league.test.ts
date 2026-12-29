@@ -108,6 +108,16 @@ describe('draft', () => {
     expect(t.league.draft!.picks).toMatchObject([{ team: first, auto: true }]);
   });
 
+  it('hurries once everyone has asked for automatic picks', () => {
+    const t = new Table({}, 1);
+    t.do('u0', { type: 'startDraft' });
+    t.do('u0', { type: 'setAutopilot', on: true });
+    // Whoever was on the clock finishes at the old pace, then the rest takes seconds.
+    t.now += 12_000;
+    t.tick();
+    expect(t.league.phase).toBe('season');
+  });
+
   it('only lets the right person pick a free stock', () => {
     const t = new Table({}, 4);
     t.do('u0', { type: 'startDraft' });

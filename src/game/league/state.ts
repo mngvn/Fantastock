@@ -165,6 +165,8 @@ export function toView(league: League, teamId: string): LeagueView {
   return {
     ...rest,
     queue: queues[teamId] ?? [],
+    // Rivals' lineups stay secret until the week locks them in.
+    lineups: league.lineups[teamId] ? { [teamId]: league.lineups[teamId] } : {},
     sandboxNow: sandbox?.now ?? null,
     claims: league.claims.filter((c) => c.team === teamId),
     trades: league.trades.filter(

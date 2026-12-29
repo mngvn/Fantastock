@@ -1,6 +1,6 @@
 import 'server-only';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { z } from 'zod';
 import type { Notice } from '@/game/league/league';
 import { db } from './db/client';
@@ -76,7 +76,7 @@ export async function deliver(leagueId: string, league: string, notices: Notice[
         .filter((r) => r.userId === device.userId)
         .map(async ({ text, kind }) => {
           try {
-            await webpush.sendNotification(
+            await sendNotification(
               { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
               JSON.stringify({ title: league, body: text, url: `/league/${leagueId}`, tag: kind }),
               {

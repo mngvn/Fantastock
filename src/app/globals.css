@@ -1,0 +1,155 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #ffffff;
+  --color-wash: #eef0f4;
+  --color-line: #d5d9e2;
+  --color-ink: #14161c;
+  --color-dim: #555c6b;
+  --color-brand: #1f3fd6;
+  --color-deep: #11206e;
+  --color-flash: #ffd60a;
+  --color-up: #0a7a3c;
+  --color-down: #c4162a;
+
+  --font-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+
+  --animate-slide: slide 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-ticker: ticker 80s linear infinite;
+  --animate-beat: beat 1s ease-in-out infinite;
+
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+  }
+  @keyframes ticker {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes beat {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 17px;
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  .on-colour :focus-visible {
+    outline-color: var(--color-flash);
+  }
+  ::selection {
+    background: var(--color-flash);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 bg-wash px-4 py-2 font-bold whitespace-nowrap text-ink transition-colors;
+  }
+  .btn:hover:not(:disabled) {
+    background: #dde1ea;
+  }
+  .btn:disabled {
+    @apply opacity-45;
+  }
+  .btn-primary {
+    @apply bg-brand text-white;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #1832b4;
+  }
+  .btn-flash {
+    @apply bg-flash text-ink;
+  }
+  .btn-flash:hover:not(:disabled) {
+    background: #ffe452;
+  }
+  .btn-small {
+    @apply min-h-9 px-3 py-1 text-[0.94rem];
+  }
+  .btn-danger {
+    @apply bg-paper text-down ring-1 ring-down ring-inset;
+  }
+  .field {
+    @apply w-full border-2 border-line bg-paper px-3 py-2 text-[1.05rem] text-ink;
+  }
+  .field:focus-visible {
+    border-color: var(--color-brand);
+    outline-offset: 0;
+  }
+  .choice {
+    @apply border-2 border-line bg-paper p-3 text-left transition-colors;
+  }
+  .choice:hover {
+    border-color: #9aa2b4;
+  }
+  .choice:has(input:checked),
+  .choice[aria-pressed='true'] {
+    border-color: var(--color-brand);
+    background: #eaeefe;
+  }
+  .link {
+    @apply font-bold text-brand underline decoration-2 underline-offset-4;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .score {
+    @apply font-display leading-none font-extrabold tabular-nums;
+  }
+  .slant-r {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 1.1rem) 100%, 0 100%);
+  }
+  .slant-l {
+    clip-path: polygon(1.1rem 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .rows > * + * {
+    border-top: 1px solid var(--color-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
