@@ -89,7 +89,7 @@ describe('orders', () => {
   it('does not fill from a price that is older than the order', () => {
     const p = placeOrder(start(), order(), {
       ...fixed(monNoon, 100),
-      quote: () => ({ price: 100, previousClose: 99, at: monNoon - 60_000 }),
+      quote: () => ({ price: 100, previousClose: 99, at: monNoon - 600_000 }),
     });
     expect(p.orders).toHaveLength(1);
   });
@@ -107,6 +107,20 @@ describe('orders', () => {
     );
     expect(() => placeOrder(selling, order({ side: 'sell' }), m)).toThrow(/do not own/);
     expect(cancelOrder(selling, selling.orders[0]!.id).orders).toEqual([]);
+  });
+
+  it('keeps a holding worth the same through a stock split', () => {
+    const owned = placeOrder(start(), order(), fixed(monNoon, 1000));
+    const stop = placeOrder(
+      owned,
+      order({ side: 'sell', type: 'stop', priceCents: 90_000 }),
+      fixed(monNoon, 1000),
+    );
+    const market = { ...fixed(tueNoon, 101), splits: [{ id: 3, symbol: 'AAPL', ratio: 10 }] };
+    const p = settle(settle(stop, market), market);
+    expect(p.positions.AAPL).toEqual({ units: 100_000, costCents: 1_000_000 });
+    expect(p.orders[0]).toMatchObject({ units: 100_000, priceCents: 9_000 });
+    expect(portfolioValue(p, () => 101)).toBe(START_CENTS + 10_000);
   });
 
   it('cancels a waiting buy that has become too expensive', () => {

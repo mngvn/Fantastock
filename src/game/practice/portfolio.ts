@@ -21,6 +21,7 @@ export const START_CENTS = 10_000_000;
 const SHARE_UNIT = 1000;
 const MAX_ORDERS = 25;
 const MAX_TRADES = 500;
+const FRESH_MS = 2 * 60_000;
 
 export const orderInputSchema = z.object({
   symbol: z.string().max(6),
@@ -72,10 +73,17 @@ export const portfolioSchema = z.object({
   ),
   startedAt: z.number(),
   indexStart: z.number().nullable(),
+  /** The last stock split already applied to these shares. */
+  splitCursor: z.number().int().default(0),
 });
 export type Portfolio = z.infer<typeof portfolioSchema>;
 
-export function newPortfolio(market: 'live' | 'sandbox', now: number, seed: number): Portfolio {
+export function newPortfolio(
+  market: 'live' | 'sandbox',
+  now: number,
+  seed: number,
+  splitCursor = 0,
+): Portfolio {
   const start = market === 'sandbox' ? noon(SANDBOX_START) : now;
   return {
     schema: 1,
@@ -89,6 +97,7 @@ export function newPortfolio(market: 'live' | 'sandbox', now: number, seed: numb
     history: [],
     startedAt: start,
     indexStart: null,
+    splitCursor,
   };
 }
 
@@ -199,6 +208,7 @@ function triggered(order: Order, price: number): boolean {
  */
 export function settle(prev: Portfolio, market: Market): Portfolio {
   const p = structuredClone(prev);
+  applySplits(p, market);
   const today = currentSession(market.now);
   const open = isOpen(market.now);
 
@@ -237,14 +247,36 @@ export function settle(prev: Portfolio, market: Market): Portfolio {
   if (open) {
     for (const order of [...p.orders]) {
       const quote = market.quote(order.symbol);
-      // Only a price from after the order was placed may fill it.
-      if (quote && quote.at >= order.placedAt && triggered(order, cents(quote.price)))
+      // An order may only fill at a price from about when it was placed or later.
+      if (quote && quote.at >= order.placedAt - FRESH_MS && triggered(order, cents(quote.price)))
         fill(p, order, cents(quote.price), market.now);
     }
   }
 
   recordHistory(p, market);
   return p;
+}
+
+/** After a 10-for-1 split, one share at $100 is ten at $10. Past trades follow, so sums still add up. */
+function applySplits(p: Portfolio, market: Market): void {
+  for (const { id, symbol, ratio } of market.splits ?? []) {
+    if (id <= p.splitCursor) continue;
+    p.splitCursor = id;
+    const units = (n: number) => Math.max(1, Math.round(n * ratio));
+    const price = (n: number) => Math.max(1, Math.round(n / ratio));
+    const held = p.positions[symbol];
+    if (held) held.units = units(held.units);
+    for (const order of p.orders)
+      if (order.symbol === symbol) {
+        order.units = units(order.units);
+        if (order.priceCents !== null) order.priceCents = price(order.priceCents);
+      }
+    for (const trade of p.trades)
+      if (trade.symbol === symbol && trade.units > 0) {
+        trade.units = units(trade.units);
+        trade.priceCents = price(trade.priceCents);
+      }
+  }
 }
 
 function recordHistory(p: Portfolio, market: Market): void {

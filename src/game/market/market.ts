@@ -16,6 +16,13 @@ export interface Quote {
   at: number;
 }
 
+export interface Split {
+  id: number;
+  symbol: string;
+  /** New shares for each old one. */
+  ratio: number;
+}
+
 /**
  * Where the rules get prices from. The sandbox computes them; live games load them from the
  * database first. Null always means "not known", and the rules wait rather than guess.
@@ -25,6 +32,8 @@ export interface Market {
   quote(symbol: string): Quote | null;
   /** A finished or running day. */
   bar(symbol: string, date: string): Bar | null;
+  /** Stock splits, oldest first. Bars are already adjusted for them; share counts are not. */
+  splits?: Split[];
 }
 
 export const percentChange = (from: number, to: number): number => ((to - from) / from) * 100;

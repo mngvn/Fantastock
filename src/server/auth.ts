@@ -60,7 +60,7 @@ export async function getUser(): Promise<User | null> {
   if (row) return { id: row.id, name: row.name, guest: who.guest };
   // Signed in with a social account for the first time.
   if (who.guest) return null;
-  const name = who.name?.trim().slice(0, 24) || 'Adventurer';
+  const name = who.name?.trim().slice(0, 24) || 'Manager';
   await database.insert(users).values({ id: who.id, name }).onConflictDoNothing();
   return { id: who.id, name, guest: false };
 }

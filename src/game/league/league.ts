@@ -3,7 +3,7 @@ import { RuleError } from '../errors';
 import { closeAt, nextTradingDay, currentSession, openAt, weekAfter } from '../market/calendar';
 import type { Market } from '../market/market';
 import { noon, SANDBOX_START } from '../market/sandbox';
-import { findStock } from '../market/universe';
+import { findStock, STOCKS } from '../market/universe';
 import { Rng } from '../rng';
 import { autoLineup, autoPick, BOT_TEAMS, fairForBot } from './bots';
 import { writeRecap } from './recap';
@@ -216,13 +216,27 @@ function makePick(r: Run, symbol: string, auto: boolean, at: number): void {
 
 const takenSymbols = (s: League): Set<string> => new Set(Object.values(s.rosters).flat());
 
+/** A live league cannot use a stock that has stopped trading or changed its ticker. */
+const tradable = (r: Run, symbol: string): boolean =>
+  Boolean(findStock(symbol)) && (Boolean(r.s.sandbox) || r.market.quote(symbol) !== null);
+
+/** The next moment at which `advance` has something to do, or null when only a command can. */
+export function nextDue(s: League): number | null {
+  if (s.phase === 'draft') return s.draft!.deadline;
+  if (s.phase !== 'season' || s.sandbox) return null;
+  return s.week!.status === 'open' ? lockAt(s) : finalAt(s.week!);
+}
+
 function runDraft(r: Run): boolean {
   const { s } = r;
   if (s.phase !== 'draft' || !s.draft || r.real < s.draft.deadline) return false;
   const team = onTheClock(s)!;
   const { deadline } = s.draft;
   const queue = s.queues[team] ?? [];
-  makePick(r, autoPick(takenSymbols(s), s.rosters[team] ?? [], queue, r.random()), true, deadline);
+  const unavailable = takenSymbols(s);
+  for (const { symbol } of STOCKS) if (!tradable(r, symbol)) unavailable.add(symbol);
+  const symbol = autoPick(unavailable, s.rosters[team] ?? [], queue, r.random());
+  makePick(r, symbol, true, deadline);
   return true;
 }
 
@@ -565,7 +579,7 @@ export function applyCommand(
     case 'pick':
       during('draft');
       if (onTheClock(s) !== userId) throw new RuleError('It is not your pick yet.');
-      if (!findStock(command.symbol)) throw new RuleError('That stock is not available here.');
+      if (!tradable(r, command.symbol)) throw new RuleError('That stock is not available here.');
       if (takenSymbols(s).has(command.symbol))
         throw new RuleError(`${command.symbol} has already been taken.`);
       makePick(r, command.symbol, false, real);
@@ -591,7 +605,7 @@ export function applyCommand(
     case 'claim': {
       during('season');
       const { add, drop } = command;
-      if (!findStock(add)) throw new RuleError('That stock is not available here.');
+      if (!tradable(r, add)) throw new RuleError('That stock is not available here.');
       if (takenSymbols(s).has(add)) throw new RuleError(`${add} is on another team.`);
       if (!s.rosters[userId]!.includes(drop))
         throw new RuleError('Choose one of your own to drop.');
