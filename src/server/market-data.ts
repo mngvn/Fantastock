@@ -10,7 +10,7 @@ import {
 import type { Bar, Market, Quote } from '@/game/market/market';
 import { STOCKS } from '@/game/market/universe';
 import { fetchBars, fetchQuotes, hasLivePrices } from './alpaca';
-import { db } from './db/client';
+import { db, type Db } from './db/client';
 import { dailyBars, marketSync, quotes, splits } from './db/schema';
 
 /**
@@ -48,8 +48,7 @@ async function claim(key: string, ttl: number, now: number): Promise<boolean> {
 
 type Row = { symbol: string; date: string; bar: Bar };
 
-async function storeBars(rows: Row[], final: boolean): Promise<void> {
-  const database = await db();
+async function storeBars(database: Pick<Db, 'insert'>, rows: Row[], final: boolean): Promise<void> {
   for (let i = 0; i < rows.length; i += INSERT_ROWS) {
     await database
       .insert(dailyBars)
@@ -88,26 +87,33 @@ export function splitRatio(before: number, after: number): number | null {
 /**
  * Fetch official days and store them. When a day we already have comes back at a very
  * different price, the stock has split: older days are rescaled and the split is recorded.
+ * The lock matters: two refreshes noticing the same split must not both apply it.
  */
 async function resync(symbols: string[], from: string, to: string): Promise<void> {
   const rows = await fetchBars(symbols, from, to);
   if (rows.length === 0) return;
-  const database = await db();
-  const known = await database
-    .select()
-    .from(dailyBars)
-    .where(
-      and(inArray(dailyBars.symbol, symbols), gte(dailyBars.date, from), eq(dailyBars.final, true)),
-    );
   const fresh = new Map(rows.map((r) => [`${r.symbol}|${r.date}`, r.bar]));
-  const found = new Map<string, number>();
-  for (const old of known) {
-    const now = fresh.get(`${old.symbol}|${old.date}`);
-    const ratio = now ? splitRatio(old.c, now.c) : null;
-    if (ratio !== null) found.set(old.symbol, ratio);
-  }
-  for (const [symbol, ratio] of found) {
-    await database.transaction(async (tx) => {
+  await (
+    await db()
+  ).transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('daily_bars'))`);
+    const known = await tx
+      .select()
+      .from(dailyBars)
+      .where(
+        and(
+          inArray(dailyBars.symbol, symbols),
+          gte(dailyBars.date, from),
+          eq(dailyBars.final, true),
+        ),
+      );
+    const found = new Map<string, number>();
+    for (const old of known) {
+      const now = fresh.get(`${old.symbol}|${old.date}`);
+      const ratio = now ? splitRatio(old.c, now.c) : null;
+      if (ratio !== null) found.set(old.symbol, ratio);
+    }
+    for (const [symbol, ratio] of found) {
       await tx.insert(splits).values({ symbol, ratio });
       await tx
         .update(dailyBars)
@@ -118,9 +124,9 @@ async function resync(symbols: string[], from: string, to: string): Promise<void
           c: sql`${dailyBars.c} / ${ratio}`,
         })
         .where(eq(dailyBars.symbol, symbol));
-    });
-  }
-  await storeBars(rows, true);
+    }
+    await storeBars(tx, rows, true);
+  });
 }
 
 /** Load every finished day we do not have yet. */
@@ -193,6 +199,7 @@ export async function refreshQuotes(now = Date.now()): Promise<void> {
       });
   }
   await storeBars(
+    database,
     fresh.flatMap((q) => (q.today ? [{ symbol: q.symbol, ...q.today }] : [])),
     false,
   );
